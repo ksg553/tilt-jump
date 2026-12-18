@@ -39,7 +39,7 @@ function reset(){
  for(let y=520;y>-600;)add(y-=55+Math.random()*30)
 }
 function step(){
- const input=key||dir||(mode&&performance.now()-stamp<1500?Math.max(-1,Math.min(1,angle/25)):0);
+ const input=key||dir||(mode&&performance.now()-stamp<1500?Math.max(-1,Math.min(1,angle/28)):0);
  p.vx+=(input*6.5-p.vx)*.18;
  if(Math.abs(input)>.15)p.face=Math.sign(input);
  p.x+=p.vx;if(p.x<-12)p.x=372;if(p.x>372)p.x=-12;
