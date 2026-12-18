@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>かたむきジャンプ</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
+body{margin:0;background:#11112e;color:#fff;font:16px system-ui;height:100vh;height:100dvh;display:grid;place-items:center;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{position:relative;width:100%;height:100%;min-height:0;display:grid;place-items:center}
+canvas{position:absolute;width:100%;height:100%;object-fit:contain}
+section{position:absolute;inset:0;display:flex;align-items:center;justify-content:safe center;flex-direction:column;text-align:center;background:#131334c9;gap:14px;overflow:auto;touch-action:pan-y;padding:14px}
+[hidden]{display:none!important}
+h1,p{margin:0}h1{font-size:clamp(24px,8vw,36px)}p{line-height:1.65;color:#deddfb;font-size:15px}
+button{font:700 16px system-ui;color:white;border:1px solid #ffffff55;background:#303058;border-radius:30px;padding:13px;width:min(272px,90vw);cursor:pointer}
+button:active{transform:scale(.97)}#go{background:#8ff0c8;color:#12283a;border:none}
+#status{color:#ffdc88;max-width:290px;font-size:14px}
+#pause{position:absolute;bottom:8px;width:auto;font-size:13px;padding:10px 20px}
+i{display:block;background:#ff7466;width:56px;height:56px;border-radius:50%;box-shadow:0 8px 24px #ff72674d;font:900 26px/45px system-ui;color:#16163a;flex-shrink:0}
+small{color:#8ff0c8;letter-spacing:2px}
+</style>
+<main><canvas width="720" height="1200"></canvas><button id="pause" hidden>Ⅱ　操作変更</button>
+<section><small id="record"></small><i>⚇</i><h1>かたむきジャンプ</h1>
+<p>ジャンプは自動。左右に動いて<br>ミント色の足場を登ろう！</p>
+<button id="go">傾きを有効にする</button><button id="tap">タッチ・矢印キーで遊ぶ</button>
+<div id="status" role="status">スマホを縦に持ち、許可を求められたら<br>「許可」を選んでください。</div>
+</section></main>
+<script>
+const $=s=>document.querySelector(s),cv=$('canvas'),c=cv.getContext('2d'),menu=$('section'),go=$('#go'),tap=$('#tap'),pause=$('#pause'),statusBox=$('#status'),title=$('h1'),orb=$('i');
+c.scale(2,2);
+let best=0,score=0,cam=0,p,plats=[],running=false,paused=false,mode=false,ready=false,angle=0,stamp=-Infinity,token=0,key=0,dir=0;
+try{best=Number(localStorage.getItem('tj-best'))||0}catch{}
+function record(){$('#record').textContent='BEST　'+best+' m'}
+record();
+function add(y){
+ const h=Math.max(0,cam-y)/60,w=70-Math.min(20,h/150);
+ plats.push({x:Math.random()*(360-w),y,w,dx:Math.random()<Math.min(.35,h/3000)?(Math.random()<.5?-1.2:1.2):0})
+}
+function reset(){
+ cam=score=0;p={x:180,y:480,vx:0,vy:-11,face:1};
+ plats=[{x:145,y:520,w:70,dx:0}];
+ for(let y=520;y>-600;)add(y-=55+Math.random()*30)
+}
+function step(){
+ const input=key||dir||(mode&&performance.now()-stamp<1500?Math.max(-1,Math.min(1,angle/25)):0);
+ p.vx+=(input*6.5-p.vx)*.18;
+ if(Math.abs(input)>.15)p.face=Math.sign(input);
+ p.x+=p.vx;if(p.x<-12)p.x=372;if(p.x>372)p.x=-12;
+ const old=p.y;p.vy+=.36;p.y+=p.vy;
+ for(const q of plats){
+ if(p.vy>0&&p.x>q.x-8&&p.x<q.x+q.w+8&&old+14<=q.y+2&&p.y+14>=q.y)p.vy=-11.2;
+ q.x+=q.dx;if(q.x<0||q.x+q.w>360)q.dx*=-1
+ }
+ if(p.y<240){let d=240-p.y;cam+=d;p.y=240;for(const q of plats)q.y+=d}
+ score=Math.floor(cam/10);
+ plats=plats.filter(q=>q.y<620);
+ let y=Math.min(...plats.map(q=>q.y));
+ while(y>-40)add(y-=55+Math.random()*30+Math.min(20,cam/400));
+ if(p.y>640)show(false)
+}
+function draw(){
+ let g=c.createLinearGradient(0,0,0,600);g.addColorStop(0,'#302c73');g.addColorStop(1,'#16163a');c.fillStyle=g;c.fillRect(0,0,360,600);
+ for(let i=0;i<65;i++){c.fillStyle=i%3?'#ffffff66':'#fff';c.fillRect(i*97%360,((i*181+cam*.1)%600),2,2)}
+ for(const q of plats){c.fillStyle=q.dx?'#ffd36b':'#8ff0c8';c.beginPath();if(c.roundRect)c.roundRect(q.x,q.y,q.w,10,5);else c.rect(q.x,q.y,q.w,10);c.fill()}
+ c.save();c.translate(p.x,p.y);c.rotate(p.vx*.04);let s=1-p.vy*.015;c.scale(1/s,s);
+ function dot(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
+ dot(0,0,15,'#ff6f61');
+ for(let x of [-5,5]){dot(x+p.face*3,-4,4.6,'white');dot(x+p.face*4.5,-4,2,'#16163a')}
+ c.restore();c.fillStyle='white';c.font='bold 22px sans-serif';c.textAlign='left';c.fillText(score+' m',14,32);
+ c.textAlign='right';c.font='14px sans-serif';c.fillText('ベスト '+best+' m',346,30);
+ if(running&&mode&&performance.now()-stamp>=1500){c.textAlign='center';c.fillStyle='#ffd36b';c.fillText('傾き未検出・左右タッチで操作',180,540)}
+}
+function sensor(e){
+ const a=screen.orientation?.angle??window.orientation??0;
+ const v=a===90?e.beta:a===270||a===-90?-e.beta:a===180?-e.gamma:e.gamma;
+ if(!Number.isFinite(a%180===0?e.gamma:e.beta)||!Number.isFinite(v))return;
+ angle=v;stamp=performance.now();
+ if(!running){ready=true;go.disabled=false;go.textContent=paused?'傾きで再開':'傾きでスタート';orb.style.transform='translateX('+Math.max(-90,Math.min(90,v*3))+'px)';statusBox.textContent='傾きを検出しました。左右に傾けて赤い玉の動きを確認してください。'}
+}
+function stop(){token++;removeEventListener('deviceorientation',sensor);ready=false;go.disabled=false;orb.style.transform=''}
+function fail(t){stop();statusBox.textContent=t;go.textContent='傾きを再確認'}
+go.onclick=async()=>{
+ if(ready&&performance.now()-stamp<1500)return start(true);
+ stop();const id=token;
+ if(!isSecureContext)return fail('HTTPSで公開したページをSafariで開いてください。');
+ const api=window.DeviceOrientationEvent;
+ if(!api)return fail('この環境では傾きセンサーを利用できません。');
+ go.disabled=true;statusBox.textContent='許可を確認中…';
+ try{
+ const result=typeof api.requestPermission==='function'?await api.requestPermission():'granted';
+ if(id!==token)return;
+ if(result!=='granted')return fail('許可されませんでした。SafariでゲームのURLを直接開き、権限を確認してください。');
+ statusBox.textContent='スマホを左右に傾けてください。';
+ addEventListener('deviceorientation',sensor);
+ setTimeout(()=>{if(id===token&&!ready)fail(self!==top?'埋め込み画面で未検出です。ゲームのURLを直接開いてください。':'傾き未検出です。端末を傾けて再確認するか、タッチで遊べます。')},3500)
+ }catch{if(id===token)fail('センサーの許可を取得できません。SafariでゲームのURLを直接開いてください。')}
+};
+function start(use){
+ if(!use)stop();mode=use;if(!paused)reset();paused=false;running=true;menu.hidden=true;pause.hidden=false;key=dir=0;last=performance.now();acc=0
+}
+function show(hold){
+ running=false;paused=hold;stop();pause.hidden=true;menu.hidden=false;
+ if(!hold&&score>best){best=score;try{localStorage.setItem('tj-best',best)}catch{}}
+ record();title.textContent=hold?'一時停止':score+' m';
+ go.textContent='傾きを有効にする';tap.textContent=hold?'タッチ操作で再開':'タッチ・矢印キーでもう一度';
+ statusBox.textContent='画面の左半分・右半分を押しても移動できます。'
+}
+tap.onclick=()=>start(false);pause.onclick=()=>show(true);
+function steer(e){if(running)dir=e.clientX<innerWidth/2?-1:1}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);steer(e)};
+cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId))steer(e)};
+cv.onlostpointercapture=cv.onpointercancel=cv.onpointerup=()=>dir=0;
+onkeydown=e=>{if(e.key==='ArrowLeft')key=-1;if(e.key==='ArrowRight')key=1};
+onkeyup=e=>{if(e.key.startsWith('Arrow'))key=0};
+document.onvisibilitychange=()=>{if(document.hidden&&running)show(true)};
+let last=performance.now(),acc=0;
+function frame(t){acc+=Math.min(100,Math.max(0,t-last));last=t;while(acc>=1000/60){if(running)step();acc-=1000/60}if(running)draw();requestAnimationFrame(frame)}
+reset();draw();requestAnimationFrame(frame)
+</script></html>
